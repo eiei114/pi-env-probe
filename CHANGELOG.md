@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Classify `SHELL` and Windows `ComSpec` by their executable name instead of matching substrings anywhere in the path, so `/opt/bash-tools/bin/fish` no longer reports `bash` and `C:\Tools\PowerShell\CMD.EXE` reports `cmd`.
+- Reject unsupported CLI options: a missing or unsupported `--format` value, unknown flag, or unexpected positional argument writes a short usage error to stderr, exits non-zero, and writes no diagnostic output to stdout.
+- Bump the `@earendil-works/*` development pins to 1.6.0 and refresh Pi SDK smoke evidence.
+
 ### Fixed
 
 - Treat blank runtime version output as unavailable and try `python` on POSIX when `python3` returns no version.
