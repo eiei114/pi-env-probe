@@ -132,6 +132,7 @@ What the npm tarball contains:
 | `lib/` | Shared probe logic (`probe.ts`) and output formatting (`format.ts`) |
 | `extensions/` | Pi extension registering `/env-probe` |
 | `bin/` | Standalone CLI entry point |
+| `docs/release.md` | Release and Trusted Publishing details linked from this README |
 | `README.md`, `LICENSE`, `CHANGELOG.md` | Package documentation |
 
 `package.json` `files` is authoritative for what ships; `npm pack --dry-run` lists the exact tarball contents.

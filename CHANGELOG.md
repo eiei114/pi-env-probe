@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Refresh the README against the template README rules: add the `Security` and `Links` sections and the Trusted Publishing badge, describe the manual `auto-release.yml` → `publish.yml` release flow instead of `git push --follow-tags`, and make the package-contents table complete.
+- Add `docs/release.md` with the Trusted Publishing setup, the release workflow handoff, and a release checklist; ship it in the npm package so README links resolve from the published README.
 - Classify `SHELL` and Windows `ComSpec` by their executable name instead of matching substrings anywhere in the path, so `/opt/bash-tools/bin/fish` no longer reports `bash` and `C:\Tools\PowerShell\CMD.EXE` reports `cmd`.
 - Reject unsupported CLI options: a missing or unsupported `--format` value, unknown flag, or unexpected positional argument writes a short usage error to stderr, exits non-zero, and writes no diagnostic output to stdout.
 - Bump the `@earendil-works/*` development pins to 1.6.0 and refresh Pi SDK smoke evidence.
