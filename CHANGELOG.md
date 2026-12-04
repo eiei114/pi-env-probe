@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Pin every GitHub Actions `uses:` reference in `ci.yml`, `auto-release.yml` and `publish.yml` to an immutable 40-character commit SHA with a trailing `# vX.Y.Z` version comment, and add a guard test that fails when a floating `@v*` action ref comes back.
 - Refresh the README against the template README rules: add the `Security` and `Links` sections and the Trusted Publishing badge, describe the manual `auto-release.yml` → `publish.yml` release flow instead of `git push --follow-tags`, and make the package-contents table complete.
 - Add `docs/release.md` with the Trusted Publishing setup, the release workflow handoff, and a release checklist; ship it in the npm package so README links resolve from the published README.
 - Classify `SHELL` and Windows `ComSpec` by their executable name instead of matching substrings anywhere in the path, so `/opt/bash-tools/bin/fish` no longer reports `bash` and `C:\Tools\PowerShell\CMD.EXE` reports `cmd`.
