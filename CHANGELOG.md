@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- Text mode (`--format text`) now cuts oversized output at a whole finding line and appends a `[Output truncated: showing the first N of M findings.]` notice instead of ending mid-word without a trailing newline. The 4096-character ceiling is unchanged.
 - Treat blank runtime version output as unavailable and try `python` on POSIX when `python3` returns no version.
 
 ## [0.2.0] - 2026-11-18
