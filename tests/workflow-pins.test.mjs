@@ -6,6 +6,8 @@ const workflowDirectory = new URL("../.github/workflows/", import.meta.url);
 
 const IMMUTABLE_SHA = /^[0-9a-f]{40}$/;
 const PINNED_REF = /@([0-9a-f]{40})\s*#\s*v\d+\.\d+\.\d+\s*$/;
+// Every step-level `uses:` line in a workflow, in either YAML writing style.
+const USES_LINE = /^\s*(?:-\s+)?uses:/gm;
 
 const workflowNames = (await readdir(workflowDirectory))
   .filter((name) => name.endsWith(".yml") || name.endsWith(".yaml"))
@@ -20,11 +22,14 @@ const workflows = new Map(
 const ciWorkflow = workflows.get("ci.yml");
 assert.ok(ciWorkflow, "ci.yml must exist because it holds the canonical action pins");
 
-// Step-level `uses:` lines; a workflow may indent them under `- name:`.
+// Step-level `uses:` lines. A workflow may write them either as their own key
+// (`      uses: actions/checkout@<sha>`) or inline in a sequence entry
+// (`      - uses: actions/checkout@<sha>`), so drop the list marker before
+// matching. Without this, every `- uses:` step is silently skipped.
 function usesReferences(workflowText) {
   return workflowText
     .split("\n")
-    .map((line) => line.trim())
+    .map((line) => line.trim().replace(/^-\s+/, ""))
     .filter((line) => line.startsWith("uses:"))
     .map((line) => line.slice("uses:".length).trim());
 }
@@ -49,6 +54,22 @@ function canonicalPin(action) {
 test("workflow directory is scanned", () => {
   assert.ok(workflowNames.length > 0, "no workflow files were found under .github/workflows");
 });
+
+// Guard the guard: if `usesReferences()` ever misses a line again (for example by
+// dropping inline `- uses:` steps), the per-workflow assertions below would pass
+// without inspecting anything. Count every `uses:` line independently of the
+// parser and require the parser to find all of them.
+for (const [name, workflow] of workflows) {
+  test(`${name} uses: references are all inspected`, () => {
+    const declared = [...workflow.matchAll(USES_LINE)].length;
+    assert.ok(declared > 0, `${name} must declare at least one uses: step`);
+    assert.equal(
+      usesReferences(workflow).length,
+      declared,
+      `${name} has ${declared} uses: lines but only ${usesReferences(workflow).length} were parsed`,
+    );
+  });
+}
 
 for (const [name, workflow] of workflows) {
   test(`${name} pins every action to an immutable SHA with a version comment`, () => {
