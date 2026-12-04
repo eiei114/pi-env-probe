@@ -8,6 +8,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/pi-env-probe.svg)](https://www.npmjs.com/package/pi-env-probe)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Pi package](https://img.shields.io/badge/pi-package-purple.svg)](https://pi.dev/packages)
+[![Trusted Publishing](https://img.shields.io/badge/npm-Trusted%20Publishing-blue.svg)](docs/release.md)
 
 <a href="https://buymeacoffee.com/ekawano114m"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" width="217" height="60"></a>
 
@@ -124,11 +125,16 @@ node bin/env-probe.js --format=text
 
 ## Package contents
 
+What the npm tarball contains:
+
 | Path | Purpose |
 |---|---|
-| `lib/` | Shared probe logic (`probe.ts`) |
+| `lib/` | Shared probe logic (`probe.ts`) and output formatting (`format.ts`) |
 | `extensions/` | Pi extension registering `/env-probe` |
 | `bin/` | Standalone CLI entry point |
+| `README.md`, `LICENSE`, `CHANGELOG.md` | Package documentation |
+
+`package.json` `files` is authoritative for what ships; `npm pack --dry-run` lists the exact tarball contents.
 
 ## Development
 
@@ -152,10 +158,31 @@ npm pack --dry-run
 
 This package is set up for npm Trusted Publishing, so no `NPM_TOKEN` is required.
 
-```bash
-npm version patch
-git push --follow-tags
-```
+Pushes and merges to `main` run CI only; they never tag, release, or publish. A release is a separate authorized action:
+
+1. Bump `version` in `package.json` in a normal pull request. Use `npm version patch --no-git-tag-version` so no local tag is left behind.
+2. After that pull request merges, manually dispatch `.github/workflows/auto-release.yml` on `main` (Actions → Auto Release → Run workflow):
+
+   ```bash
+   gh workflow run auto-release.yml --ref main
+   ```
+
+   The workflow validates the release candidate with `npm run ci`, creates the `v<version>` tag and the GitHub Release when that version is new, and then explicitly dispatches `.github/workflows/publish.yml` for the tag.
+3. `publish.yml` runs `npm run ci` again and publishes to npm using the workflow's OIDC identity. It skips a version that already exists on npm, so re-dispatching is safe.
+
+See [`docs/release.md`](docs/release.md) for the Trusted Publishing setup and the workflow requirements.
+
+## Security
+
+`pi-env-probe` only diagnoses. It reads a few environment variables, lists the current working directory, and runs local `--version` probes; it never repairs your environment and makes no network calls. Directory names are never included in the output — path findings are reported as a boolean and a fixed risk code.
+
+Pi packages run with your local user permissions, so review extensions before installing third-party packages. To report a vulnerability, see [`SECURITY.md`](SECURITY.md).
+
+## Links
+
+- npm: https://www.npmjs.com/package/pi-env-probe
+- GitHub: https://github.com/eiei114/pi-env-probe
+- Issues: https://github.com/eiei114/pi-env-probe/issues
 
 ## License
 
