@@ -93,25 +93,33 @@ function orderedFindings(risks: string[]): string[] {
 }
 
 export function formatText(result: ProbeResult): string {
-  const lines: string[] = [];
-  lines.push(shellState(result));
-  lines.push(...runtimeLines(result));
+  const header = [shellState(result), ...runtimeLines(result)];
 
   const knownPresent = result.risks.some((r) => KNOWN_RISKS.has(r));
   const unknownPresent = result.risks.some((r) => !KNOWN_RISKS.has(r));
-  if (!knownPresent && !unknownPresent) {
-    lines.push(
-      "No risks were found in the checks performed (shell availability, Node.js/Bun/Python availability, and non-ASCII names directly under the current working directory). This does not mean the entire environment is safe.",
-    );
-  } else {
-    lines.push(...orderedFindings(result.risks));
-  }
+  const findings =
+    !knownPresent && !unknownPresent
+      ? [
+          "No risks were found in the checks performed (shell availability, Node.js/Bun/Python availability, and non-ASCII names directly under the current working directory). This does not mean the entire environment is safe.",
+        ]
+      : orderedFindings(result.risks);
 
-  let output = lines.join("\n") + "\n";
-  if (output.length > MAX_OUTPUT) {
-    output = output.slice(0, MAX_OUTPUT);
+  const output = [...header, ...findings].join("\n") + "\n";
+  if (output.length <= MAX_OUTPUT) return output;
+
+  // Cut at a whole-line boundary and cap the body before appending the notice,
+  // so the notice itself always fits under MAX_OUTPUT.
+  const notice = (shown: number) =>
+    `[Output truncated: showing the first ${shown} of ${findings.length} findings.]\n`;
+  let body = header.join("\n") + "\n";
+  let shown = 0;
+  for (const line of findings) {
+    const next = body + line + "\n";
+    if (next.length + notice(shown + 1).length > MAX_OUTPUT) break;
+    body = next;
+    shown++;
   }
-  return output;
+  return body + notice(shown);
 }
 
 export function formatJson(result: ProbeResult): string {

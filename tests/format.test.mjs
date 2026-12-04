@@ -113,6 +113,31 @@ test("formatText sanitizes/caps runtime values and bounds output without leaking
   assert.ok(displayed.length <= 128);
 });
 
+test("formatText truncates oversized risk lists at a whole finding line with a notice", () => {
+  const total = 200;
+  const risks = Array.from({ length: total }, (_, i) => `unknown_${i}`);
+  const out = formatText(baseResult({ risks }));
+  assert.ok(out.length <= 4096);
+  assert.ok(out.endsWith("\n"));
+  const lines = out.split("\n").slice(0, -1);
+  const lastLine = lines.at(-1);
+  const match = lastLine.match(/^\[Output truncated: showing the first (\d+) of (\d+) findings\.\]$/);
+  assert.ok(match, `last line should be the truncation notice, got: ${JSON.stringify(lastLine)}`);
+  const shown = Number(match[1]);
+  assert.equal(Number(match[2]), total);
+  assert.ok(shown > 0 && shown < total, "notice should name how many findings were omitted");
+  // Every surviving finding line is complete: no partial (mid-word) finding survives.
+  const findingLines = lines.filter((l) => l.startsWith("Finding: "));
+  assert.equal(findingLines.length, shown);
+  for (let i = 0; i < shown; i++) {
+    assert.equal(findingLines[i], `Finding: unknown_${i} - Unknown finding reported by the probe. No guidance is available.`);
+  }
+  // Omitted findings are fully absent, not partially printed.
+  for (let i = shown; i < total; i++) {
+    assert.ok(!out.includes(`unknown_${i} `), `omitted finding unknown_${i} should not appear`);
+  }
+});
+
 test("formatText sanitizes Unicode C1 controls and redacts path-like or unsafe runtime values", () => {
   const c1 = formatText(baseResult({ node_version: "v22\u00851.0.0", risks: [] }));
   assert.ok(!c1.includes("\u0085"), "C1 control should be sanitized");
