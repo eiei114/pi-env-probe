@@ -178,6 +178,13 @@ test("probe never throws when subprocess and filesystem probes all fail", () => 
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const parsed = JSON.parse(result.stdout);
   assert.equal(parsed.threw, false);
+  // The unreadable CWD must be visible as a finding, not as a clean scan.
+  assert.ok(parsed.result.risks.includes("non_ascii_scan_unavailable"));
+  assert.ok(!parsed.result.risks.includes("non_ascii_paths_in_cwd"));
+  assert.equal(parsed.result.has_non_ascii_paths_in_cwd, false);
+  // Text mode renders the notice instead of claiming the path check passed.
+  assert.ok(parsed.text.includes("Finding: non_ascii_scan_unavailable"));
+  assert.ok(!parsed.text.includes("No risks were found in the checks performed"));
 });
 
 test("encoding prefers LC_CTYPE over LANG", () => {
@@ -214,6 +221,7 @@ test("non-ASCII path detection in non-ASCII CWD", () => {
     const result = probe();
     assert.equal(result.has_non_ascii_paths_in_cwd, true);
     assert.ok(result.risks.includes("non_ascii_paths_in_cwd"));
+    assert.ok(!result.risks.includes("non_ascii_scan_unavailable"));
   });
 });
 
@@ -221,6 +229,7 @@ test("probe works when CWD is readable but empty", () => {
   withTempCwd(() => {
     const result = probe();
     assert.equal(result.has_non_ascii_paths_in_cwd, false);
+    assert.ok(!result.risks.includes("non_ascii_scan_unavailable"));
     assert.ok(Array.isArray(result.risks));
     assert.doesNotThrow(() => JSON.parse(JSON.stringify(result)));
   });

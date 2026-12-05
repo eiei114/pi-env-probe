@@ -51,6 +51,7 @@ test("formatText covers each known risk deterministically", () => {
     "bun_not_available",
     "python_not_available",
     "non_ascii_paths_in_cwd",
+    "non_ascii_scan_unavailable",
   ];
   const out = formatText(baseResult({ risks: codes }));
   for (const code of codes) {
@@ -62,7 +63,15 @@ test("formatText covers each known risk deterministically", () => {
   assert.ok(out.indexOf("node_not_available") < out.indexOf("bun_not_available"));
   assert.ok(out.indexOf("bun_not_available") < out.indexOf("python_not_available"));
   assert.ok(out.indexOf("python_not_available") < out.indexOf("non_ascii_paths_in_cwd"));
+  assert.ok(out.indexOf("Finding: non_ascii_paths_in_cwd") < out.indexOf("Finding: non_ascii_scan_unavailable"));
   assert.ok(out.includes("direct children of the current working directory only") || out.includes("directly under the current working directory only"));
+});
+
+test("formatText reports an unreadable CWD as a finding, not a clean path check", () => {
+  const out = formatText(baseResult({ risks: ["non_ascii_scan_unavailable"] }));
+  assert.ok(out.includes("Finding: non_ascii_scan_unavailable"));
+  assert.ok(out.includes("could not be read"));
+  assert.ok(!out.includes("No risks were found in the checks performed"));
 });
 
 test("formatText no-risk states checks performed and no safety claim", () => {

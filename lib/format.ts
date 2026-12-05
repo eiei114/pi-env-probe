@@ -7,11 +7,12 @@ const KNOWN_RISKS = new Set([
   "bun_not_available",
   "python_not_available",
   "non_ascii_paths_in_cwd",
+  "non_ascii_scan_unavailable",
 ]);
 
 const SHELL_RISKS = ["bash_not_in_path", "pwsh_not_in_path"] as const;
 const RUNTIME_RISKS = ["node_not_available", "bun_not_available", "python_not_available"] as const;
-const PATH_RISKS = ["non_ascii_paths_in_cwd"] as const;
+const PATH_RISKS = ["non_ascii_paths_in_cwd", "non_ascii_scan_unavailable"] as const;
 const UNKNOWN_PLACEHOLDER = "[unknown_risk]";
 const MAX_VALUE = 128;
 const MAX_OUTPUT = 4096;
@@ -63,6 +64,8 @@ function knownRiskLine(code: string): string {
       return "Finding: python_not_available - Python was not detected. If you need Python for your workflow, check that it is installed and on PATH.";
     case "non_ascii_paths_in_cwd":
       return "Finding: non_ascii_paths_in_cwd - One or more direct children of the current working directory have non-ASCII names. This check covers non-ASCII names directly under the current working directory only.";
+    case "non_ascii_scan_unavailable":
+      return "Finding: non_ascii_scan_unavailable - The current working directory could not be read, so the non-ASCII name check did not run. Check that the directory exists and is readable, then run the probe again.";
     default:
       return "";
   }
