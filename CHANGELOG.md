@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Report `non_ascii_scan_unavailable` in `risks` (JSON and text mode) when the current working directory cannot be read, so a skipped non-ASCII path check is visible instead of looking like a clean scan. `has_non_ascii_paths_in_cwd` keeps its documented meaning and stays `false` in that case.
+
 ### Changed
 
 - Pin every GitHub Actions `uses:` reference in `ci.yml`, `auto-release.yml` and `publish.yml` to an immutable 40-character commit SHA with a trailing `# vX.Y.Z` version comment, and add a guard test that fails when a floating `@v*` action ref comes back.
