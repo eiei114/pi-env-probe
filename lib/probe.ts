@@ -10,7 +10,7 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 
-export type ShellName = "bash" | "pwsh" | "cmd" | "zsh" | null;
+export type ShellName = "bash" | "pwsh" | "cmd" | "zsh" | "fish" | null;
 
 export interface ProbeResult {
   shell: ShellName;
@@ -98,7 +98,8 @@ function detectShell(): ShellName {
   if (shellEnv) {
     const executable = shellEnv.split(/[\\/]/).pop()?.toLowerCase().replace(/\.exe$/, "");
     if (executable === "bash" || executable === "zsh" ||
-        executable === "pwsh" || executable === "cmd") {
+        executable === "pwsh" || executable === "cmd" ||
+        executable === "fish") {
       return executable;
     }
     return null;
@@ -129,6 +130,13 @@ function detectShell(): ShellName {
   try {
     execSync("zsh --version", EXEC_OPTS);
     return "zsh";
+  } catch {
+    // not available
+  }
+
+  try {
+    execSync("fish --version", EXEC_OPTS);
+    return "fish";
   } catch {
     // not available
   }
@@ -174,7 +182,7 @@ export function probe(): ProbeResult {
     const bashInPath = binaryInPath("bash");
     const pwshInPath = binaryInPath("pwsh");
     const shellAvailable =
-      shell !== null || bashInPath || pwshInPath || binaryInPath("zsh");
+      shell !== null || bashInPath || pwshInPath || binaryInPath("zsh") || binaryInPath("fish");
     const pathSeparator = process.platform === "win32" ? ";" : ":";
 
     const nodeVersion = probeVersion("node --version");
