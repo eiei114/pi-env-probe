@@ -19,6 +19,9 @@ const isolationHarnessPath = fileURLToPath(
 const blankVersionHarnessPath = fileURLToPath(
   new URL("./helpers/probe-blank-version-harness.mjs", import.meta.url),
 );
+const fishFallbackHarnessPath = fileURLToPath(
+  new URL("./helpers/probe-fish-fallback-harness.mjs", import.meta.url),
+);
 const neverThrowsHarnessPath = fileURLToPath(
   new URL("./helpers/probe-never-throws-harness.mjs", import.meta.url),
 );
@@ -104,7 +107,8 @@ for (const [shell, expected] of [
   [String.raw`C:\Windows\System32\cmd.exe`, "cmd"],
   ["/bin/bash", "bash"],
   ["/bin/zsh", "zsh"],
-  ["/opt/bash-tools/bin/fish", null],
+  ["/usr/bin/fish", "fish"],
+  ["/opt/bash-tools/bin/fish", "fish"],
   ["/usr/bin/zsh-wrapper", null],
 ]) {
   test(`SHELL=${shell} reports ${expected}`, () => {
@@ -113,6 +117,36 @@ for (const [shell, expected] of [
     });
   });
 }
+
+test("SHELL pointing to fish reports shell_available true", () => {
+  withEnv({ SHELL: "/usr/bin/fish" }, () => {
+    const result = probe();
+    assert.equal(result.shell, "fish");
+    assert.equal(result.shell_available, true);
+  });
+});
+
+test("fallback detection reaches fish and fish in PATH counts as available", () => {
+  const result = spawnSync(
+    process.execPath,
+    ["--experimental-strip-types", fishFallbackHarnessPath],
+    { cwd: repoRoot, encoding: "utf8" },
+  );
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const { fallbackResult, fallbackCommands, availabilityResult } = JSON.parse(result.stdout);
+  // fish is probed only after bash/pwsh/zsh --version all failed.
+  assert.deepEqual(fallbackCommands.slice(0, 4), [
+    "bash --version",
+    "pwsh --version",
+    "zsh --version",
+    "fish --version",
+  ]);
+  assert.equal(fallbackResult.shell, "fish");
+  assert.equal(fallbackResult.shell_available, true);
+  // No shell detected, but fish in PATH still makes a shell available.
+  assert.equal(availabilityResult.shell, null);
+  assert.equal(availabilityResult.shell_available, true);
+});
 
 test("subprocess timeout returns null for version fields without crashing", () => {
   const result = spawnSync(

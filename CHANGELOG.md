@@ -4,6 +4,7 @@
 
 ### Added
 
+- Recognize `fish` as a detected shell: accept `fish` from `SHELL`, probe `fish --version` in the fallback path after bash/pwsh/zsh, and count fish in PATH toward `shell_available`. The result shape is unchanged (no new fields).
 - Report `non_ascii_scan_unavailable` in `risks` (JSON and text mode) when the current working directory cannot be read, so a skipped non-ASCII path check is visible instead of looking like a clean scan. `has_non_ascii_paths_in_cwd` keeps its documented meaning and stays `false` in that case.
 
 ### Changed

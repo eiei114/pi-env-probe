@@ -20,7 +20,7 @@
 
 ## Features
 
-- Detects the current shell (`bash`, `pwsh`, `cmd`, `zsh`, or `null`)
+- Detects the current shell (`bash`, `pwsh`, `cmd`, `zsh`, `fish`, or `null`)
 - Reports whether common shells are available in `PATH`
 - Detects non-ASCII file/folder names in the current working directory
 - Returns the platform path separator (`;` on Windows, `:` on POSIX)
@@ -31,7 +31,7 @@
 
 | Field | Type | Description |
 |---|---|---|
-| `shell` | `string \| null` | Identified shell name (`"bash"`, `"pwsh"`, `"cmd"`, `"zsh"`, or `null`) |
+| `shell` | `string \| null` | Identified shell name (`"bash"`, `"pwsh"`, `"cmd"`, `"zsh"`, `"fish"`, or `null`) |
 | `shell_available` | `boolean` | Whether any shell is available in PATH or detected from environment |
 | `bash_in_path` | `boolean` | Whether `bash` is found in PATH |
 | `pwsh_in_path` | `boolean` | Whether `pwsh` is found in PATH |
