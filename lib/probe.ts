@@ -10,7 +10,7 @@
 import { execSync } from "node:child_process";
 import fs from "node:fs";
 
-export type ShellName = "bash" | "pwsh" | "cmd" | "zsh" | null;
+export type ShellName = "bash" | "pwsh" | "cmd" | "zsh" | "fish" | null;
 
 export interface ProbeResult {
   shell: ShellName;
@@ -98,7 +98,8 @@ function detectShell(): ShellName {
   if (shellEnv) {
     const executable = shellEnv.split(/[\\/]/).pop()?.toLowerCase().replace(/\.exe$/, "");
     if (executable === "bash" || executable === "zsh" ||
-        executable === "pwsh" || executable === "cmd") {
+        executable === "pwsh" || executable === "cmd" ||
+        executable === "fish") {
       return executable;
     }
     return null;
@@ -133,21 +134,29 @@ function detectShell(): ShellName {
     // not available
   }
 
+  try {
+    execSync("fish --version", EXEC_OPTS);
+    return "fish";
+  } catch {
+    // not available
+  }
+
   return null;
 }
 
 const NON_ASCII_RE = /[^\x00-\x7F]/;
 
 /**
- * Check if any direct child of CWD has a non-ASCII name.
- * Never throws — returns false on error.
+ * Scan direct children of CWD for non-ASCII names.
+ * Never throws — on read failure, reports scanned: false so the caller
+ * can surface the skipped check instead of claiming a clean scan.
  */
-function hasNonAsciiPathsInCwd(): boolean {
+function scanCwdForNonAscii(): { scanned: boolean; hasNonAscii: boolean } {
   try {
     const entries = fs.readdirSync(process.cwd());
-    return entries.some((entry) => NON_ASCII_RE.test(entry));
+    return { scanned: true, hasNonAscii: entries.some((entry) => NON_ASCII_RE.test(entry)) };
   } catch {
-    return false;
+    return { scanned: false, hasNonAscii: false };
   }
 }
 
@@ -173,13 +182,13 @@ export function probe(): ProbeResult {
     const bashInPath = binaryInPath("bash");
     const pwshInPath = binaryInPath("pwsh");
     const shellAvailable =
-      shell !== null || bashInPath || pwshInPath || binaryInPath("zsh");
+      shell !== null || bashInPath || pwshInPath || binaryInPath("zsh") || binaryInPath("fish");
     const pathSeparator = process.platform === "win32" ? ";" : ":";
 
     const nodeVersion = probeVersion("node --version");
     const bunVersion = probeVersion("bun --version");
     const pythonVersion = probePythonVersion();
-    const cwdHasNonAscii = hasNonAsciiPathsInCwd();
+    const cwdScan = scanCwdForNonAscii();
 
     const risks: string[] = [];
 
@@ -200,8 +209,11 @@ export function probe(): ProbeResult {
       risks.push("python_not_available");
     }
 
-    if (cwdHasNonAscii) {
+    if (cwdScan.hasNonAscii) {
       risks.push("non_ascii_paths_in_cwd");
+    }
+    if (!cwdScan.scanned) {
+      risks.push("non_ascii_scan_unavailable");
     }
 
     return {
@@ -214,7 +226,7 @@ export function probe(): ProbeResult {
       bun_version: bunVersion,
       python_version: pythonVersion,
       encoding: detectEncoding(),
-      has_non_ascii_paths_in_cwd: cwdHasNonAscii,
+      has_non_ascii_paths_in_cwd: cwdScan.hasNonAscii,
       risks,
     };
   } catch {

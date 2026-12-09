@@ -23,10 +23,14 @@ mock.module("node:fs", {
 });
 
 const { probe } = await import("../../lib/probe.ts");
+const { formatText } = await import("../../lib/format.ts");
 let threw = false;
+let result = null;
+let text = null;
 try {
-  probe();
+  result = probe();
+  text = formatText(result);
 } catch {
   threw = true;
 }
-process.stdout.write(JSON.stringify({ threw }));
+process.stdout.write(JSON.stringify({ threw, result, text }));

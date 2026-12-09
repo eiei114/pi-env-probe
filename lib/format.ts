@@ -7,11 +7,12 @@ const KNOWN_RISKS = new Set([
   "bun_not_available",
   "python_not_available",
   "non_ascii_paths_in_cwd",
+  "non_ascii_scan_unavailable",
 ]);
 
 const SHELL_RISKS = ["bash_not_in_path", "pwsh_not_in_path"] as const;
 const RUNTIME_RISKS = ["node_not_available", "bun_not_available", "python_not_available"] as const;
-const PATH_RISKS = ["non_ascii_paths_in_cwd"] as const;
+const PATH_RISKS = ["non_ascii_paths_in_cwd", "non_ascii_scan_unavailable"] as const;
 const UNKNOWN_PLACEHOLDER = "[unknown_risk]";
 const MAX_VALUE = 128;
 const MAX_OUTPUT = 4096;
@@ -63,6 +64,8 @@ function knownRiskLine(code: string): string {
       return "Finding: python_not_available - Python was not detected. If you need Python for your workflow, check that it is installed and on PATH.";
     case "non_ascii_paths_in_cwd":
       return "Finding: non_ascii_paths_in_cwd - One or more direct children of the current working directory have non-ASCII names. This check covers non-ASCII names directly under the current working directory only.";
+    case "non_ascii_scan_unavailable":
+      return "Finding: non_ascii_scan_unavailable - The current working directory could not be read, so the non-ASCII name check did not run. Check that the directory exists and is readable, then run the probe again.";
     default:
       return "";
   }
@@ -93,25 +96,33 @@ function orderedFindings(risks: string[]): string[] {
 }
 
 export function formatText(result: ProbeResult): string {
-  const lines: string[] = [];
-  lines.push(shellState(result));
-  lines.push(...runtimeLines(result));
+  const header = [shellState(result), ...runtimeLines(result)];
 
   const knownPresent = result.risks.some((r) => KNOWN_RISKS.has(r));
   const unknownPresent = result.risks.some((r) => !KNOWN_RISKS.has(r));
-  if (!knownPresent && !unknownPresent) {
-    lines.push(
-      "No risks were found in the checks performed (shell availability, Node.js/Bun/Python availability, and non-ASCII names directly under the current working directory). This does not mean the entire environment is safe.",
-    );
-  } else {
-    lines.push(...orderedFindings(result.risks));
-  }
+  const findings =
+    !knownPresent && !unknownPresent
+      ? [
+          "No risks were found in the checks performed (shell availability, Node.js/Bun/Python availability, and non-ASCII names directly under the current working directory). This does not mean the entire environment is safe.",
+        ]
+      : orderedFindings(result.risks);
 
-  let output = lines.join("\n") + "\n";
-  if (output.length > MAX_OUTPUT) {
-    output = output.slice(0, MAX_OUTPUT);
+  const output = [...header, ...findings].join("\n") + "\n";
+  if (output.length <= MAX_OUTPUT) return output;
+
+  // Cut at a whole-line boundary and cap the body before appending the notice,
+  // so the notice itself always fits under MAX_OUTPUT.
+  const notice = (shown: number) =>
+    `[Output truncated: showing the first ${shown} of ${findings.length} findings.]\n`;
+  let body = header.join("\n") + "\n";
+  let shown = 0;
+  for (const line of findings) {
+    const next = body + line + "\n";
+    if (next.length + notice(shown + 1).length > MAX_OUTPUT) break;
+    body = next;
+    shown++;
   }
-  return output;
+  return body + notice(shown);
 }
 
 export function formatJson(result: ProbeResult): string {

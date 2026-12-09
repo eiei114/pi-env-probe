@@ -51,6 +51,7 @@ test("formatText covers each known risk deterministically", () => {
     "bun_not_available",
     "python_not_available",
     "non_ascii_paths_in_cwd",
+    "non_ascii_scan_unavailable",
   ];
   const out = formatText(baseResult({ risks: codes }));
   for (const code of codes) {
@@ -62,7 +63,15 @@ test("formatText covers each known risk deterministically", () => {
   assert.ok(out.indexOf("node_not_available") < out.indexOf("bun_not_available"));
   assert.ok(out.indexOf("bun_not_available") < out.indexOf("python_not_available"));
   assert.ok(out.indexOf("python_not_available") < out.indexOf("non_ascii_paths_in_cwd"));
+  assert.ok(out.indexOf("Finding: non_ascii_paths_in_cwd") < out.indexOf("Finding: non_ascii_scan_unavailable"));
   assert.ok(out.includes("direct children of the current working directory only") || out.includes("directly under the current working directory only"));
+});
+
+test("formatText reports an unreadable CWD as a finding, not a clean path check", () => {
+  const out = formatText(baseResult({ risks: ["non_ascii_scan_unavailable"] }));
+  assert.ok(out.includes("Finding: non_ascii_scan_unavailable"));
+  assert.ok(out.includes("could not be read"));
+  assert.ok(!out.includes("No risks were found in the checks performed"));
 });
 
 test("formatText no-risk states checks performed and no safety claim", () => {
@@ -111,6 +120,31 @@ test("formatText sanitizes/caps runtime values and bounds output without leaking
   assert.ok(nodeLine);
   const displayed = nodeLine.slice("Node.js: ".length);
   assert.ok(displayed.length <= 128);
+});
+
+test("formatText truncates oversized risk lists at a whole finding line with a notice", () => {
+  const total = 200;
+  const risks = Array.from({ length: total }, (_, i) => `unknown_${i}`);
+  const out = formatText(baseResult({ risks }));
+  assert.ok(out.length <= 4096);
+  assert.ok(out.endsWith("\n"));
+  const lines = out.split("\n").slice(0, -1);
+  const lastLine = lines.at(-1);
+  const match = lastLine.match(/^\[Output truncated: showing the first (\d+) of (\d+) findings\.\]$/);
+  assert.ok(match, `last line should be the truncation notice, got: ${JSON.stringify(lastLine)}`);
+  const shown = Number(match[1]);
+  assert.equal(Number(match[2]), total);
+  assert.ok(shown > 0 && shown < total, "notice should name how many findings were omitted");
+  // Every surviving finding line is complete: no partial (mid-word) finding survives.
+  const findingLines = lines.filter((l) => l.startsWith("Finding: "));
+  assert.equal(findingLines.length, shown);
+  for (let i = 0; i < shown; i++) {
+    assert.equal(findingLines[i], `Finding: unknown_${i} - Unknown finding reported by the probe. No guidance is available.`);
+  }
+  // Omitted findings are fully absent, not partially printed.
+  for (let i = shown; i < total; i++) {
+    assert.ok(!out.includes(`unknown_${i} `), `omitted finding unknown_${i} should not appear`);
+  }
 });
 
 test("formatText sanitizes Unicode C1 controls and redacts path-like or unsafe runtime values", () => {

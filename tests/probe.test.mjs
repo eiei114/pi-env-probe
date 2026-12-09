@@ -143,7 +143,7 @@ test("risk ordering: shell risks before runtime risks before path risks", () => 
 
 test("shell is a known enum value when present", () => {
   const result = probe();
-  const validShells = ["bash", "pwsh", "cmd", "zsh", null];
+  const validShells = ["bash", "pwsh", "cmd", "zsh", "fish", null];
   assert.ok(validShells.includes(result.shell));
 });
 

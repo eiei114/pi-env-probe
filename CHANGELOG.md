@@ -2,8 +2,23 @@
 
 ## [Unreleased]
 
+### Added
+
+- Recognize `fish` as a detected shell: accept `fish` from `SHELL`, probe `fish --version` in the fallback path after bash/pwsh/zsh, and count fish in PATH toward `shell_available`. The result shape is unchanged (no new fields).
+- Report `non_ascii_scan_unavailable` in `risks` (JSON and text mode) when the current working directory cannot be read, so a skipped non-ASCII path check is visible instead of looking like a clean scan. `has_non_ascii_paths_in_cwd` keeps its documented meaning and stays `false` in that case.
+
+### Changed
+
+- Pin every GitHub Actions `uses:` reference in `ci.yml`, `auto-release.yml` and `publish.yml` to an immutable 40-character commit SHA with a trailing `# vX.Y.Z` version comment, and add a guard test that fails when a floating `@v*` action ref comes back.
+- Refresh the README against the template README rules: add the `Security` and `Links` sections and the Trusted Publishing badge, describe the manual `auto-release.yml` → `publish.yml` release flow instead of `git push --follow-tags`, and make the package-contents table complete.
+- Add `docs/release.md` with the Trusted Publishing setup, the release workflow handoff, and a release checklist; ship it in the npm package so README links resolve from the published README.
+- Classify `SHELL` and Windows `ComSpec` by their executable name instead of matching substrings anywhere in the path, so `/opt/bash-tools/bin/fish` no longer reports `bash` and `C:\Tools\PowerShell\CMD.EXE` reports `cmd`.
+- Reject unsupported CLI options: a missing or unsupported `--format` value, unknown flag, or unexpected positional argument writes a short usage error to stderr, exits non-zero, and writes no diagnostic output to stdout.
+- Bump the `@earendil-works/*` development pins to 1.6.0 and refresh Pi SDK smoke evidence.
+
 ### Fixed
 
+- Text mode (`--format text`) now cuts oversized output at a whole finding line and appends a `[Output truncated: showing the first N of M findings.]` notice instead of ending mid-word without a trailing newline. The 4096-character ceiling is unchanged.
 - Treat blank runtime version output as unavailable and try `python` on POSIX when `python3` returns no version.
 
 ## [0.2.0] - 2026-11-18
