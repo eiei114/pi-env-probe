@@ -98,8 +98,19 @@ pi -e .
 Then run:
 
 ```txt
+# default: JSON output
 /env-probe
+
+# explicit JSON output
+/env-probe --format json
+/env-probe --format=json
+
+# human-readable summary
+/env-probe --format text
+/env-probe --format=text
 ```
+
+The `/env-probe` command takes the same `--format json|text` arguments as the CLI, shares its argument parser and formatters, and calls `probe()` once per invocation. An unsupported `--format` value, unknown flag, or stray argument reports `Usage: env-probe [--format json|text]` as an error notification and prints no diagnostic output.
 
 Or use the standalone CLI:
 

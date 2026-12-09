@@ -5,6 +5,7 @@
 ### Added
 
 - Recognize `fish` as a detected shell: accept `fish` from `SHELL`, probe `fish --version` in the fallback path after bash/pwsh/zsh, and count fish in PATH toward `shell_available`. The result shape is unchanged (no new fields).
+- Accept `--format json|text` (and the `--format=json|text` forms) on the `/env-probe` Pi command: the command now shares the CLI argument parser and formatters, prints the human-readable summary in text mode, and reports `Usage: env-probe [--format json|text]` as an error notification instead of silently printing JSON for an unsupported value, unknown flag, or stray argument.
 - Report `non_ascii_scan_unavailable` in `risks` (JSON and text mode) when the current working directory cannot be read, so a skipped non-ASCII path check is visible instead of looking like a clean scan. `has_non_ascii_paths_in_cwd` keeps its documented meaning and stays `false` in that case.
 
 ### Changed
