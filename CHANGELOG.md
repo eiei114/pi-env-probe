@@ -21,6 +21,7 @@
 
 - Text mode (`--format text`) now cuts oversized output at a whole finding line and appends a `[Output truncated: showing the first N of M findings.]` notice instead of ending mid-word without a trailing newline. The 4096-character ceiling is unchanged.
 - Treat blank runtime version output as unavailable and try `python` on POSIX when `python3` returns no version.
+- Trim leading whitespace from probed runtime version strings (`node_version`, `bun_version`, `python_version`) so shim output like `  v20.x.x` is reported as `v20.x.x`; all-whitespace output still reports the runtime as unavailable (`null`).
 
 ## [0.2.0] - 2026-11-18
 
