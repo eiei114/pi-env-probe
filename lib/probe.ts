@@ -48,12 +48,12 @@ function createEmptyResult(): ProbeResult {
 }
 
 /**
- * Return stdout with trailing whitespace removed, or null on failure or blank output.
+ * Return stdout with leading and trailing whitespace removed, or null on failure or blank output.
  */
 function probeVersion(command: string): string | null {
   try {
     const stdout = execSync(command, EXEC_OPTS);
-    return stdout.trimEnd() || null;
+    return stdout.trim() || null;
   } catch {
     return null;
   }
