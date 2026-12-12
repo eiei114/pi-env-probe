@@ -6,6 +6,33 @@ import os from "node:os";
 
 const { probe } = await import("../lib/probe.ts");
 
+/**
+ * Temporarily override process.env keys, run `fn`, then restore prior values.
+ */
+function withEnv(overrides, fn) {
+  const saved = {};
+  for (const key of Object.keys(overrides)) {
+    saved[key] = process.env[key];
+    const value = overrides[key];
+    if (value === undefined) {
+      delete process.env[key];
+    } else {
+      process.env[key] = value;
+    }
+  }
+  try {
+    return fn();
+  } finally {
+    for (const key of Object.keys(overrides)) {
+      if (saved[key] === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = saved[key];
+      }
+    }
+  }
+}
+
 test("probe returns required fields", () => {
   const result = probe();
   assert.ok("shell" in result);
@@ -151,4 +178,77 @@ test("node_version is populated when node is available", () => {
   const result = probe();
   assert.ok(result.node_version !== null);
   assert.match(result.node_version, /^v\d+/);
+});
+
+test("risks includes encoding_not_utf8 for a non-UTF-8 locale", () => {
+  const locales = [
+    { LC_CTYPE: undefined, LANG: "C" },
+    { LC_CTYPE: undefined, LANG: "POSIX" },
+    { LC_CTYPE: "en_US.ISO-8859-1", LANG: undefined },
+    { LC_CTYPE: "ja_JP.cp932", LANG: "ja_JP.UTF-8" },
+  ];
+  for (const env of locales) {
+    withEnv(env, () => {
+      const result = probe();
+      assert.ok(result.risks.includes("encoding_not_utf8"),
+        `risks should include encoding_not_utf8 for ${JSON.stringify(env)}`);
+      // The reported encoding value is unchanged by the new finding.
+      assert.equal(result.encoding, env.LC_CTYPE ?? env.LANG);
+    });
+  }
+});
+
+test("risks omits encoding_not_utf8 for a UTF-8 or unset locale", () => {
+  const locales = [
+    { LC_CTYPE: "en_US.UTF-8", LANG: "C" },
+    { LC_CTYPE: undefined, LANG: "ja_JP.utf8" },
+    { LC_CTYPE: undefined, LANG: undefined },
+  ];
+  for (const env of locales) {
+    withEnv(env, () => {
+      const result = probe();
+      assert.ok(!result.risks.includes("encoding_not_utf8"),
+        `risks should not include encoding_not_utf8 for ${JSON.stringify(env)}`);
+    });
+  }
+});
+
+test("encoding keeps its documented utf8 fallback with no locale set", () => {
+  withEnv({ LC_CTYPE: undefined, LANG: undefined }, () => {
+    const result = probe();
+    assert.equal(result.encoding, "utf8");
+    assert.ok(!result.risks.includes("encoding_not_utf8"));
+  });
+});
+
+test("risk ordering: encoding risk comes after shell, runtime and path risks", () => {
+  const originalCwd = process.cwd();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "probe-encoding-ordering-test-"));
+  fs.writeFileSync(path.join(tmpDir, "テスト.txt"), "");
+  process.chdir(tmpDir);
+  try {
+    withEnv({ LC_CTYPE: "en_US.ISO-8859-1", LANG: undefined }, () => {
+      const riskOrder = probe().risks;
+      const encodingIdx = riskOrder.indexOf("encoding_not_utf8");
+      assert.ok(encodingIdx !== -1, "encoding_not_utf8 should be reported");
+      const earlierRisks = [
+        "bash_not_in_path",
+        "pwsh_not_in_path",
+        "node_not_available",
+        "bun_not_available",
+        "python_not_available",
+        "non_ascii_paths_in_cwd",
+        "non_ascii_scan_unavailable",
+      ];
+      for (const risk of earlierRisks) {
+        const idx = riskOrder.indexOf(risk);
+        assert.ok(idx === -1 || idx < encodingIdx,
+          `${risk} (at ${idx}) should come before encoding_not_utf8 (at ${encodingIdx})`);
+      }
+      assert.equal(riskOrder.at(-1), "encoding_not_utf8");
+    });
+  } finally {
+    process.chdir(originalCwd);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

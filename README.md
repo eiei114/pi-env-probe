@@ -24,7 +24,7 @@
 - Reports whether common shells are available in `PATH`
 - Detects non-ASCII file/folder names in the current working directory
 - Returns the platform path separator (`;` on Windows, `:` on POSIX)
-- Lists identified risks in check order: shell, then runtime, then path
+- Lists identified risks in check order: shell, then runtime, then path, then encoding
 - Never throws from `probe()` — subprocess failures degrade to `false` / `null`
 
 ## Probe result fields
@@ -47,7 +47,7 @@ Empty or whitespace-only version output is treated as unavailable. On POSIX, if 
 
 ### Risk strings
 
-The `risks` array follows the check order shown below, not alphabetical order: shell issues first, runtime issues second, path issues last. Only risks detected by the probe are included.
+The `risks` array follows the check order shown below, not alphabetical order: shell issues first, runtime issues second, path issues third, encoding issues last. Only risks detected by the probe are included.
 
 | Risk string | Condition |
 |---|---|
@@ -58,6 +58,7 @@ The `risks` array follows the check order shown below, not alphabetical order: s
 | `"python_not_available"` | `python_version` is `null` |
 | `"non_ascii_paths_in_cwd"` | `has_non_ascii_paths_in_cwd` is `true` |
 | `"non_ascii_scan_unavailable"` | The current working directory could not be read, so the non-ASCII name check did not run (`has_non_ascii_paths_in_cwd` stays `false`) |
+| `"encoding_not_utf8"` | `LC_CTYPE` or `LANG` is set and the value does not name a UTF-8 locale (`C` and `POSIX` count as non-UTF-8). With neither variable set, `encoding` keeps its `"utf8"` fallback and no finding is reported |
 
 > The risk array is always present. When no issues are detected it is an empty array `[]`.
 
@@ -130,7 +131,7 @@ node bin/env-probe.js --format=text
 ### CLI output modes
 
 - **Default / `--format json` / `--format=json`**: writes one JSON document per successful CLI invocation to stdout, with two-space indentation and a trailing newline. It is not JSON Lines: read the full stdout stream and parse it once after EOF, not line by line or chunk by chunk.
-- **`--format text` / `--format=text`**: emits a human-readable summary derived only from that same probe result (one `probe()` call per invocation). It reports the detected shell state, Node.js/Bun/Python availability and versions when available, and findings from existing risk codes in shell → runtime → path order.
+- **`--format text` / `--format=text`**: emits a human-readable summary derived only from that same probe result (one `probe()` call per invocation). It reports the detected shell state, Node.js/Bun/Python availability and versions when available, and findings from existing risk codes in shell → runtime → path → encoding order.
 - **Detection limits**: text mode summarizes only the checks `probe()` already performs (shell availability, Node.js/Bun/Python availability, and non-ASCII names directly under the current working directory). When the current working directory cannot be read, the non-ASCII path check is reported as a `non_ascii_scan_unavailable` finding rather than as a clean result. It does not claim the entire environment is safe, does not reveal filenames/paths or raw environment/encoding/subprocess values, and does not perform repairs or additional probes.
 - **Text output size**: text output never exceeds 4096 characters and always ends with a trailing newline. When the findings would exceed that ceiling, the output keeps only complete finding lines and appends a final `[Output truncated: showing the first N of M findings.]` line, so the last line a reader sees is never a partial finding.
 - **Usage errors**: a missing or unsupported `--format` value, unknown flag, or unexpected positional argument writes a short usage error to stderr, exits non-zero, and writes no diagnostic output to stdout.

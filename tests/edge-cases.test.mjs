@@ -98,6 +98,8 @@ test("empty environment degrades shell and runtime fields", () => {
   assert.equal(result.bun_version, null);
   assert.equal(result.python_version, null);
   assert.equal(result.encoding, "utf8");
+  // No locale variable is set, so the documented fallback is not a finding.
+  assert.ok(!result.risks.includes("encoding_not_utf8"));
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(result)));
 });
 
@@ -236,6 +238,45 @@ test("encoding falls back to LANG when LC_CTYPE is unset", () => {
 test("encoding falls back to utf8 when LC_CTYPE and LANG are unset", () => {
   withEnv({ LC_CTYPE: undefined, LANG: undefined }, () => {
     assert.equal(probe().encoding, "utf8");
+  });
+});
+
+for (const [localeEnv, encoding] of [
+  [{ LC_CTYPE: undefined, LANG: "C" }, "C"],
+  [{ LC_CTYPE: undefined, LANG: "POSIX" }, "POSIX"],
+  [{ LC_CTYPE: "en_US.ISO-8859-1", LANG: undefined }, "en_US.ISO-8859-1"],
+  [{ LC_CTYPE: undefined, LANG: "ja_JP.cp932" }, "ja_JP.cp932"],
+]) {
+  test(`encoding_not_utf8 is reported for ${encoding}`, () => {
+    withEnv(localeEnv, () => {
+      const result = probe();
+      // The encoding field keeps its documented value; only the finding is new.
+      assert.equal(result.encoding, encoding);
+      assert.ok(result.risks.includes("encoding_not_utf8"));
+    });
+  });
+}
+
+for (const localeEnv of [
+  { LC_CTYPE: "en_US.UTF-8", LANG: "C" },
+  { LC_CTYPE: undefined, LANG: "ja_JP.utf8" },
+  { LC_CTYPE: undefined, LANG: undefined },
+]) {
+  test(`no encoding finding for ${JSON.stringify(localeEnv)}`, () => {
+    withEnv(localeEnv, () => {
+      assert.ok(!probe().risks.includes("encoding_not_utf8"));
+    });
+  });
+}
+
+test("encoding finding is reported after path findings", () => {
+  withTempCwd((dir) => {
+    writeFileSync(join(dir, "テスト.txt"), "hello");
+    withEnv({ LC_CTYPE: "C", LANG: undefined }, () => {
+      const result = probe();
+      assert.ok(result.risks.includes("non_ascii_paths_in_cwd"));
+      assert.equal(result.risks.at(-1), "encoding_not_utf8");
+    });
   });
 });
 
