@@ -52,6 +52,7 @@ test("formatText covers each known risk deterministically", () => {
     "python_not_available",
     "non_ascii_paths_in_cwd",
     "non_ascii_scan_unavailable",
+    "encoding_not_utf8",
   ];
   const out = formatText(baseResult({ risks: codes }));
   for (const code of codes) {
@@ -64,7 +65,30 @@ test("formatText covers each known risk deterministically", () => {
   assert.ok(out.indexOf("bun_not_available") < out.indexOf("python_not_available"));
   assert.ok(out.indexOf("python_not_available") < out.indexOf("non_ascii_paths_in_cwd"));
   assert.ok(out.indexOf("Finding: non_ascii_paths_in_cwd") < out.indexOf("Finding: non_ascii_scan_unavailable"));
+  assert.ok(out.indexOf("Finding: non_ascii_scan_unavailable") < out.indexOf("Finding: encoding_not_utf8"));
   assert.ok(out.includes("direct children of the current working directory only") || out.includes("directly under the current working directory only"));
+});
+
+test("formatText renders the encoding finding last without echoing the environment value", () => {
+  const out = formatText(baseResult({
+    encoding: "ja_JP.cp932",
+    risks: ["bash_not_in_path", "non_ascii_paths_in_cwd", "encoding_not_utf8"],
+  }));
+  assert.ok(out.includes("Finding: encoding_not_utf8"));
+  assert.ok(out.includes("does not name a UTF-8 encoding"));
+  assert.ok(out.includes("may mis-handle non-UTF-8 text"));
+  // The raw environment value is never printed, and the finding is last.
+  assert.ok(!out.includes("ja_JP.cp932"));
+  const findingLines = out.split("\n").filter((l) => l.startsWith("Finding: "));
+  assert.equal(findingLines.at(-1).split(" ")[1], "encoding_not_utf8");
+  assert.ok(out.indexOf("Finding: bash_not_in_path") < out.indexOf("Finding: encoding_not_utf8"));
+  assert.ok(out.indexOf("Finding: non_ascii_paths_in_cwd") < out.indexOf("Finding: encoding_not_utf8"));
+  assert.ok(!out.includes("No risks were found in the checks performed"));
+});
+
+test("formatText still orders unknown findings after the encoding finding", () => {
+  const out = formatText(baseResult({ risks: ["encoding_not_utf8", "weird_code"] }));
+  assert.ok(out.indexOf("Finding: encoding_not_utf8") < out.indexOf("Finding: weird_code"));
 });
 
 test("formatText reports an unreadable CWD as a finding, not a clean path check", () => {

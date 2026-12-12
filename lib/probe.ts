@@ -82,6 +82,20 @@ function detectEncoding(): string {
   return process.env.LC_CTYPE || process.env.LANG || "utf8";
 }
 
+const UTF8_LOCALE_RE = /utf-8|utf8/i;
+
+/**
+ * Report whether an explicitly set locale names a non-UTF-8 encoding.
+ * Reads the same variables as detectEncoding(); `C` and `POSIX` name no encoding,
+ * so they count as non-UTF-8, while an unset locale is not a finding and keeps the
+ * documented "utf8" fallback clean.
+ */
+function hasNonUtf8Locale(): boolean {
+  const locale = process.env.LC_CTYPE || process.env.LANG;
+  if (locale === undefined) return false;
+  return !UTF8_LOCALE_RE.test(locale);
+}
+
 /** Classify a Windows ComSpec value by its executable, not its directories. */
 export function detectComSpecShell(comSpec: string): "cmd" | "pwsh" | null {
   const executable = comSpec.split(/[\\/]/).pop()?.toLowerCase().replace(/\.exe$/, "");
@@ -214,6 +228,10 @@ export function probe(): ProbeResult {
     }
     if (!cwdScan.scanned) {
       risks.push("non_ascii_scan_unavailable");
+    }
+
+    if (hasNonUtf8Locale()) {
+      risks.push("encoding_not_utf8");
     }
 
     return {

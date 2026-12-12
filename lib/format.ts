@@ -8,11 +8,13 @@ const KNOWN_RISKS = new Set([
   "python_not_available",
   "non_ascii_paths_in_cwd",
   "non_ascii_scan_unavailable",
+  "encoding_not_utf8",
 ]);
 
 const SHELL_RISKS = ["bash_not_in_path", "pwsh_not_in_path"] as const;
 const RUNTIME_RISKS = ["node_not_available", "bun_not_available", "python_not_available"] as const;
 const PATH_RISKS = ["non_ascii_paths_in_cwd", "non_ascii_scan_unavailable"] as const;
+const ENCODING_RISKS = ["encoding_not_utf8"] as const;
 const UNKNOWN_PLACEHOLDER = "[unknown_risk]";
 const MAX_VALUE = 128;
 const MAX_OUTPUT = 4096;
@@ -66,6 +68,8 @@ function knownRiskLine(code: string): string {
       return "Finding: non_ascii_paths_in_cwd - One or more direct children of the current working directory have non-ASCII names. This check covers non-ASCII names directly under the current working directory only.";
     case "non_ascii_scan_unavailable":
       return "Finding: non_ascii_scan_unavailable - The current working directory could not be read, so the non-ASCII name check did not run. Check that the directory exists and is readable, then run the probe again.";
+    case "encoding_not_utf8":
+      return "Finding: encoding_not_utf8 - The locale reported by LC_CTYPE or LANG does not name a UTF-8 encoding. Local tooling may mis-handle non-UTF-8 text.";
     default:
       return "";
   }
@@ -85,6 +89,9 @@ function orderedFindings(risks: string[]): string[] {
     if (present.has(code)) lines.push(knownRiskLine(code));
   }
   for (const code of PATH_RISKS) {
+    if (present.has(code)) lines.push(knownRiskLine(code));
+  }
+  for (const code of ENCODING_RISKS) {
     if (present.has(code)) lines.push(knownRiskLine(code));
   }
   for (const code of risks) {
