@@ -215,9 +215,11 @@ test("env-probe command probes once per invocation and never for usage errors", 
   try {
     for (const [name, args, expectedCalls] of cases) {
       const countFile = join(dir, `${name}.txt`);
+      // The stderr assertions below read what the command wrote, so keep Node's
+      // own runtime warnings out of the child's stderr.
       const res = spawnSync(
         process.execPath,
-        ["--import", probeCountRegisterUrl, commandHarnessPath, ...args],
+        ["--no-warnings", "--import", probeCountRegisterUrl, commandHarnessPath, ...args],
         {
           cwd: repoRoot,
           encoding: "utf8",
