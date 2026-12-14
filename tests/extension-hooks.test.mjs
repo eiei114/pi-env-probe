@@ -61,7 +61,7 @@ function createMockContext({ ui, hasUI = true }) {
 }
 
 /**
- * Run the registered `/env-probe` handler and capture console.log plus notifications.
+ * Run the registered `/env-probe` handler and capture console.log, stderr plus notifications.
  */
 async function runCommand(args, { hasUI = true } = {}) {
   const { api, commands } = createMockAPI();
@@ -71,16 +71,23 @@ async function runCommand(args, { hasUI = true } = {}) {
 
   const { ui, notifications } = createMockUI();
   const logs = [];
+  const stderr = [];
   const originalLog = console.log;
+  const originalStderrWrite = process.stderr.write;
   console.log = (...values) => logs.push(values.join(" "));
+  process.stderr.write = (...values) => {
+    stderr.push(values.map((value) => String(value)).join(""));
+    return true;
+  };
 
   try {
     await command.handler(args, createMockContext({ ui, hasUI }));
   } finally {
     console.log = originalLog;
+    process.stderr.write = originalStderrWrite;
   }
 
-  return { logs, notifications };
+  return { logs, notifications, stderr };
 }
 
 test("env-probe command skips UI notify when hasUI is false", async () => {
@@ -165,20 +172,31 @@ test("env-probe command prints formatText output for the text argument forms", a
 
 test("env-probe command reports usage as an error and prints no diagnostics for bad arguments", async () => {
   for (const args of ["--format xml", "--format=xml", "--format", "--format=", "--nope", "unexpected"]) {
-    const { logs, notifications } = await runCommand(args);
+    const { logs, notifications, stderr } = await runCommand(args);
 
     assert.deepEqual(logs, [], `args ${JSON.stringify(args)} must print no diagnostic output`);
+    assert.deepEqual(stderr, [], `args ${JSON.stringify(args)} must not write to stderr when a UI is present`);
     assert.deepEqual(notifications, [
       { message: USAGE, type: "error" },
     ]);
   }
 });
 
-test("env-probe command reports usage without notifying when hasUI is false", async () => {
-  const { logs, notifications } = await runCommand("--format xml", { hasUI: false });
+test("env-probe command reports usage on stderr without notifying when hasUI is false", async () => {
+  for (const args of ["--format yaml", "--format xml", "--format=xml", "--format", "--format=", "--nope", "unexpected"]) {
+    const { logs, notifications, stderr } = await runCommand(args, { hasUI: false });
 
-  assert.deepEqual(logs, []);
-  assert.deepEqual(notifications, []);
+    assert.deepEqual(logs, [], `args ${JSON.stringify(args)} must print no diagnostic output`);
+    assert.deepEqual(notifications, [], `args ${JSON.stringify(args)} must not notify`);
+    assert.deepEqual(stderr, [`${USAGE}\n`], `args ${JSON.stringify(args)} must write usage to stderr`);
+  }
+});
+
+test("env-probe command writes nothing to stderr on a headless success run", async () => {
+  const { logs, stderr } = await runCommand("", { hasUI: false });
+
+  assert.deepEqual(stderr, [], "a headless success run must not write to stderr");
+  assert.match(logs[0] ?? "", /"shell"/);
 });
 
 test("env-probe command probes once per invocation and never for usage errors", () => {
@@ -191,14 +209,17 @@ test("env-probe command probes once per invocation and never for usage errors", 
     ["equals-text", ["--format=text"], 1],
     ["unknown-flag", ["--nope"], 0],
     ["bad-format", ["--format", "xml"], 0],
+    ["bad-format-value", ["--format", "yaml"], 0],
   ];
 
   try {
     for (const [name, args, expectedCalls] of cases) {
       const countFile = join(dir, `${name}.txt`);
+      // The stderr assertions below read what the command wrote, so keep Node's
+      // own runtime warnings out of the child's stderr.
       const res = spawnSync(
         process.execPath,
-        ["--import", probeCountRegisterUrl, commandHarnessPath, ...args],
+        ["--no-warnings", "--import", probeCountRegisterUrl, commandHarnessPath, ...args],
         {
           cwd: repoRoot,
           encoding: "utf8",
@@ -214,10 +235,13 @@ test("env-probe command probes once per invocation and never for usage errors", 
       );
       if (expectedCalls === 0) {
         assert.equal(res.stdout, "", `${name} must print no diagnostic output`);
+        assert.equal(res.stderr, `${USAGE}\n`, `${name} must report usage on stderr when headless`);
       } else if (name.includes("text")) {
         assert.match(res.stdout, /^Shell: /m);
+        assert.equal(res.stderr, "", `${name} must write nothing to stderr`);
       } else {
         assert.match(res.stdout, /^\{\n/m);
+        assert.equal(res.stderr, "", `${name} must write nothing to stderr`);
       }
     }
   } finally {

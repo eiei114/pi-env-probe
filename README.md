@@ -111,7 +111,7 @@ Then run:
 /env-probe --format=text
 ```
 
-The `/env-probe` command takes the same `--format json|text` arguments as the CLI, shares its argument parser and formatters, and calls `probe()` once per invocation. An unsupported `--format` value, unknown flag, or stray argument reports `Usage: env-probe [--format json|text]` as an error notification and prints no diagnostic output.
+The `/env-probe` command takes the same `--format json|text` arguments as the CLI, shares its argument parser and formatters, and calls `probe()` once per invocation. An unsupported `--format` value, unknown flag, or stray argument reports `Usage: env-probe [--format json|text]` and prints no diagnostic output — through the UI as an error notification when Pi has one, and on stderr when it does not, so a headless `pi -p` or RPC run gets the same usage error the standalone CLI writes.
 
 Or use the standalone CLI:
 

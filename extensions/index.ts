@@ -22,6 +22,10 @@ export default function (pi: ExtensionAPI) {
       if (!parsed.ok) {
         if (ctx.hasUI) {
           ctx.ui.notify(parsed.error.trimEnd(), "error");
+        } else {
+          // Headless runs (pi -p, RPC) have no notification channel, so report
+          // the rejection on stderr the way bin/env-probe.js does.
+          process.stderr.write(parsed.error);
         }
         return;
       }

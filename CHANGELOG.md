@@ -17,6 +17,7 @@
 - Classify `SHELL` and Windows `ComSpec` by their executable name instead of matching substrings anywhere in the path, so `/opt/bash-tools/bin/fish` no longer reports `bash` and `C:\Tools\PowerShell\CMD.EXE` reports `cmd`.
 - Reject unsupported CLI options: a missing or unsupported `--format` value, unknown flag, or unexpected positional argument writes a short usage error to stderr, exits non-zero, and writes no diagnostic output to stdout.
 - Bump the `@earendil-works/*` development pins to 1.6.0 and refresh Pi SDK smoke evidence.
+- Report a rejected `/env-probe` argument on stderr when Pi has no UI: a headless run (`pi -p`, RPC) now writes `Usage: env-probe [--format json|text]` instead of returning silently, matching `bin/env-probe.js`. With a UI the same text is still an error notification, and the success path is unchanged.
 
 ### Fixed
 
