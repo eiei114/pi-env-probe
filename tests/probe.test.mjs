@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
-const { probe } = await import("../lib/probe.ts");
+const { probe, shellRiskFindings } = await import("../lib/probe.ts");
 
 /**
  * Temporarily override process.env keys, run `fn`, then restore prior values.
@@ -104,10 +104,45 @@ test("risks includes shell_not_in_path flags when shells are missing", () => {
     assert.ok(result.risks.includes("bash_not_in_path"),
       "risks should include bash_not_in_path when bash_in_path is false");
   }
-  if (!result.pwsh_in_path) {
+  if (process.platform === "win32" && !result.pwsh_in_path) {
     assert.ok(result.risks.includes("pwsh_not_in_path"),
-      "risks should include pwsh_not_in_path when pwsh_in_path is false");
+      "risks should include pwsh_not_in_path when pwsh_in_path is false on Windows");
   }
+  if (process.platform !== "win32") {
+    assert.ok(!result.risks.includes("pwsh_not_in_path"),
+      "pwsh is platform-optional, so its absence is not a finding off Windows");
+  }
+});
+
+test("shellRiskFindings reports both codes on win32 when both shells are absent", () => {
+  assert.deepEqual(shellRiskFindings("win32", false, false), [
+    "bash_not_in_path",
+    "pwsh_not_in_path",
+  ]);
+});
+
+test("shellRiskFindings reports only the bash code on win32 when PowerShell is present", () => {
+  assert.deepEqual(shellRiskFindings("win32", false, true), ["bash_not_in_path"]);
+  assert.deepEqual(shellRiskFindings("win32", true, false), ["pwsh_not_in_path"]);
+  assert.deepEqual(shellRiskFindings("win32", true, true), []);
+});
+
+for (const platform of ["darwin", "linux"]) {
+  test(`shellRiskFindings keeps the bash code and drops the pwsh code on ${platform}`, () => {
+    assert.deepEqual(shellRiskFindings(platform, false, false), ["bash_not_in_path"]);
+    assert.deepEqual(shellRiskFindings(platform, true, false), []);
+  });
+
+  test(`shellRiskFindings reports neither code on ${platform} with PowerShell 7 present`, () => {
+    assert.deepEqual(shellRiskFindings(platform, true, true), []);
+    assert.deepEqual(shellRiskFindings(platform, false, true), ["bash_not_in_path"]);
+  });
+}
+
+test("probe reports the shell codes shellRiskFindings returns for this platform", () => {
+  const result = probe();
+  const expected = shellRiskFindings(process.platform, result.bash_in_path, result.pwsh_in_path);
+  assert.deepEqual(result.risks.filter((r) => r.endsWith("_not_in_path")), expected);
 });
 
 test("risks includes availability flags for missing runtimes", () => {

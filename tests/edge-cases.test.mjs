@@ -284,10 +284,11 @@ test("empty environment includes all applicable risk strings", () => {
   const result = runProbeInSanitizedEnv();
   assert.ok(Array.isArray(result.risks));
   assert.ok(result.risks.includes("bash_not_in_path"));
-  assert.ok(result.risks.includes("pwsh_not_in_path"));
   assert.ok(result.risks.includes("node_not_available"));
   assert.ok(result.risks.includes("bun_not_available"));
   assert.ok(result.risks.includes("python_not_available"));
+  // pwsh is platform-optional: only a Windows host reports its absence.
+  assert.equal(result.risks.includes("pwsh_not_in_path"), process.platform === "win32");
 });
 
 test("non-ASCII path detection in non-ASCII CWD", () => {

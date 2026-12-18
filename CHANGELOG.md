@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-18
+
+### Fixed
+
+- Scope the shell-availability findings to the platform that ships each shell: `pwsh_not_in_path` is now reported on Windows only, so a healthy macOS or Linux environment no longer carries a finding for a shell it never asked for and can reach the documented clean `risks: []`. `bash_not_in_path` is still reported wherever bash is absent, `pwsh_in_path` keeps its value in the JSON payload, and the risk vocabulary and shell → runtime → path → encoding order are unchanged. Text mode keeps the information in its header as `PowerShell 7: available`, or `PowerShell 7: not installed (optional on this platform)` off Windows, instead of a `Finding:` line. The rule now lives in one exported helper, `shellRiskFindings(platform, bashInPath, pwshInPath)`.
+
 ## [0.4.2] - 2026-12-15
 
 ### Added
