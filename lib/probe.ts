@@ -3,6 +3,8 @@
  *
  * Returns compact JSON with shell detection, PATH analysis, runtime
  * version probes, encoding detection, and non-ASCII path risk assessment.
+ * Shell findings are scoped to the platform they apply on: see
+ * shellRiskFindings() for which absence is a finding where.
  *
  * Every subprocess call is wrapped in try/catch. probe() never throws.
  */
@@ -188,6 +190,31 @@ function binaryInPath(binary: string): boolean {
 }
 
 /**
+ * Return the shell risk codes that apply on `platform`.
+ *
+ * bash backs Pi's own tooling on every platform, so a missing bash is always a
+ * finding. `pwsh` ships with Windows but is not part of a stock macOS or Linux
+ * install, so `pwsh_not_in_path` is reported on `win32` only; elsewhere the
+ * text report names PowerShell 7 as optional instead of reporting a finding.
+ */
+export function shellRiskFindings(
+  platform: NodeJS.Platform,
+  bashInPath: boolean,
+  pwshInPath: boolean,
+): string[] {
+  const findings: string[] = [];
+
+  if (!bashInPath) {
+    findings.push("bash_not_in_path");
+  }
+  if (platform === "win32" && !pwshInPath) {
+    findings.push("pwsh_not_in_path");
+  }
+
+  return findings;
+}
+
+/**
  * Run all probes and return the result object.
  */
 export function probe(): ProbeResult {
@@ -206,12 +233,7 @@ export function probe(): ProbeResult {
 
     const risks: string[] = [];
 
-    if (!bashInPath) {
-      risks.push("bash_not_in_path");
-    }
-    if (!pwshInPath) {
-      risks.push("pwsh_not_in_path");
-    }
+    risks.push(...shellRiskFindings(process.platform, bashInPath, pwshInPath));
 
     if (nodeVersion === null) {
       risks.push("node_not_available");

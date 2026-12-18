@@ -44,6 +44,17 @@ function shellState(result: ProbeResult): string {
   return `Shell: ${name} (${available})`;
 }
 
+/**
+ * Name PowerShell 7 in the header rather than as a finding: `pwsh` is
+ * platform-optional, so probe() reports `pwsh_not_in_path` on Windows only.
+ */
+function powerShellState(pwshInPath: boolean, platform: NodeJS.Platform): string {
+  if (pwshInPath) return "PowerShell 7: available";
+  return platform === "win32"
+    ? "PowerShell 7: not installed"
+    : "PowerShell 7: not installed (optional on this platform)";
+}
+
 function runtimeLines(result: ProbeResult): string[] {
   return [
     `Node.js: ${displayVersion(result.node_version)}`,
@@ -102,8 +113,12 @@ function orderedFindings(risks: string[]): string[] {
   return lines;
 }
 
-export function formatText(result: ProbeResult): string {
-  const header = [shellState(result), ...runtimeLines(result)];
+export function formatText(result: ProbeResult, platform: NodeJS.Platform = process.platform): string {
+  const header = [
+    shellState(result),
+    powerShellState(result.pwsh_in_path, platform),
+    ...runtimeLines(result),
+  ];
 
   const knownPresent = result.risks.some((r) => KNOWN_RISKS.has(r));
   const unknownPresent = result.risks.some((r) => !KNOWN_RISKS.has(r));

@@ -98,6 +98,47 @@ test("formatText reports an unreadable CWD as a finding, not a clean path check"
   assert.ok(!out.includes("No risks were found in the checks performed"));
 });
 
+test("formatText names PowerShell 7 as optional in the header on POSIX hosts", () => {
+  for (const platform of ["darwin", "linux"]) {
+    const out = formatText(baseResult({ pwsh_in_path: false, risks: [] }), platform);
+    assert.deepEqual(
+      out.split("\n").filter((line) => line.startsWith("PowerShell 7: ")),
+      ["PowerShell 7: not installed (optional on this platform)"],
+      `${platform} should render exactly one informational PowerShell 7 line`,
+    );
+    assert.ok(!out.includes("Finding: pwsh_not_in_path"));
+    // The informational line sits between the shell state and the runtime lines.
+    assert.ok(out.indexOf("Shell: ") < out.indexOf("PowerShell 7: "));
+    assert.ok(out.indexOf("PowerShell 7: ") < out.indexOf("Node.js: "));
+  }
+});
+
+test("formatText names PowerShell 7 as available in the header when pwsh is in PATH", () => {
+  for (const platform of ["win32", "darwin", "linux"]) {
+    const out = formatText(baseResult({ pwsh_in_path: true, risks: [] }), platform);
+    assert.deepEqual(
+      out.split("\n").filter((line) => line.startsWith("PowerShell 7: ")),
+      ["PowerShell 7: available"],
+    );
+    assert.ok(!out.includes("optional on this platform"));
+  }
+});
+
+test("formatText keeps the pwsh finding and names PowerShell 7 on Windows", () => {
+  const out = formatText(baseResult({ pwsh_in_path: false, risks: ["pwsh_not_in_path"] }), "win32");
+  assert.deepEqual(
+    out.split("\n").filter((line) => line.startsWith("PowerShell 7: ")),
+    ["PowerShell 7: not installed"],
+  );
+  assert.ok(out.includes("Finding: pwsh_not_in_path"));
+});
+
+test("formatText renders the clean message for an otherwise-clean POSIX result", () => {
+  const out = formatText(baseResult({ pwsh_in_path: false, risks: [] }), "linux");
+  assert.ok(out.includes("No risks were found in the checks performed"));
+  assert.deepEqual(out.split("\n").filter((line) => line.startsWith("Finding: ")), []);
+});
+
 test("formatText no-risk states checks performed and no safety claim", () => {
   const out = formatText(baseResult({ risks: [] }));
   assert.ok(out.includes("No risks were found in the checks performed"));
