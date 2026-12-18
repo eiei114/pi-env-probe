@@ -2,12 +2,34 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-15
+
+### Added
+
+- Accept `--format json|text` (and the `--format=json|text` forms) on the `/env-probe` Pi command: the command now shares the CLI argument parser and formatters, prints the human-readable summary in text mode, and reports `Usage: env-probe [--format json|text]` as an error notification instead of silently printing JSON for an unsupported value, unknown flag, or stray argument.
+- Report `encoding_not_utf8` in `risks` (JSON and text mode) when `LC_CTYPE` or `LANG` is set to a locale that does not name UTF-8 — including `C`, `POSIX` and legacy code pages such as `ja_JP.cp932` — so a non-UTF-8 console is no longer reported as clean. The finding is appended after the path risks, the `encoding` field keeps its documented value and `"utf8"` fallback, and text mode names the value class only instead of echoing the raw environment value.
+
+### Changed
+
+- Report a rejected `/env-probe` argument on stderr when Pi has no UI: a headless run (`pi -p`, RPC) now writes `Usage: env-probe [--format json|text]` instead of returning silently, matching `bin/env-probe.js`. With a UI the same text is still an error notification, and the success path is unchanged.
+
+### Fixed
+
+- Trim leading whitespace from probed runtime version strings (`node_version`, `bun_version`, `python_version`) so shim output like `  v20.x.x` is reported as `v20.x.x`; all-whitespace output still reports the runtime as unavailable (`null`).
+
+## [0.3.1] - 2026-12-08
+
 ### Added
 
 - Recognize `fish` as a detected shell: accept `fish` from `SHELL`, probe `fish --version` in the fallback path after bash/pwsh/zsh, and count fish in PATH toward `shell_available`. The result shape is unchanged (no new fields).
-- Accept `--format json|text` (and the `--format=json|text` forms) on the `/env-probe` Pi command: the command now shares the CLI argument parser and formatters, prints the human-readable summary in text mode, and reports `Usage: env-probe [--format json|text]` as an error notification instead of silently printing JSON for an unsupported value, unknown flag, or stray argument.
+
+## [0.3.0] - 2026-12-07
+
+### Added
+
 - Report `non_ascii_scan_unavailable` in `risks` (JSON and text mode) when the current working directory cannot be read, so a skipped non-ASCII path check is visible instead of looking like a clean scan. `has_non_ascii_paths_in_cwd` keeps its documented meaning and stays `false` in that case.
-- Report `encoding_not_utf8` in `risks` (JSON and text mode) when `LC_CTYPE` or `LANG` is set to a locale that does not name UTF-8 — including `C`, `POSIX` and legacy code pages such as `ja_JP.cp932` — so a non-UTF-8 console is no longer reported as clean. The finding is appended after the path risks, the `encoding` field keeps its documented value and `"utf8"` fallback, and text mode names the value class only instead of echoing the raw environment value.
+
+## [0.2.2] - 2026-12-05
 
 ### Changed
 
@@ -17,13 +39,11 @@
 - Classify `SHELL` and Windows `ComSpec` by their executable name instead of matching substrings anywhere in the path, so `/opt/bash-tools/bin/fish` no longer reports `bash` and `C:\Tools\PowerShell\CMD.EXE` reports `cmd`.
 - Reject unsupported CLI options: a missing or unsupported `--format` value, unknown flag, or unexpected positional argument writes a short usage error to stderr, exits non-zero, and writes no diagnostic output to stdout.
 - Bump the `@earendil-works/*` development pins to 1.6.0 and refresh Pi SDK smoke evidence.
-- Report a rejected `/env-probe` argument on stderr when Pi has no UI: a headless run (`pi -p`, RPC) now writes `Usage: env-probe [--format json|text]` instead of returning silently, matching `bin/env-probe.js`. With a UI the same text is still an error notification, and the success path is unchanged.
 
 ### Fixed
 
 - Text mode (`--format text`) now cuts oversized output at a whole finding line and appends a `[Output truncated: showing the first N of M findings.]` notice instead of ending mid-word without a trailing newline. The 4096-character ceiling is unchanged.
 - Treat blank runtime version output as unavailable and try `python` on POSIX when `python3` returns no version.
-- Trim leading whitespace from probed runtime version strings (`node_version`, `bun_version`, `python_version`) so shim output like `  v20.x.x` is reported as `v20.x.x`; all-whitespace output still reports the runtime as unavailable (`null`).
 
 ## [0.2.0] - 2026-11-18
 
@@ -78,8 +98,6 @@
 ## 0.1.6 - 2026-09-27
 
 - chore: periodic patch bump after 7+ days without npm publish
-
-## Unreleased
 
 ## 0.1.5 - 2026-08-22
 
