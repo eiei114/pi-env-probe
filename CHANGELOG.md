@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.5] - 2026-12-29
+
+### Changed
+
+- Bump the `@earendil-works/*` development pins to 1.10.0 and refresh Pi SDK smoke evidence.
+
 ## [0.4.4] - 2026-12-22
 
 ### Changed
